@@ -28,15 +28,16 @@ impl View {
     fn new(c: &Canvas, time: f64) -> Self {
         let w = c.w as f32;
         let h = c.h as f32 * 2.;
-        let (front, side) = (0.17 + time * 0.36).sin_cos();
-        let side = side as f32;
+        // A full sweep per wallpaper loop keeps the beam aligned in the dissolve.
+        let (front, side) = (0.17 + time * std::f64::consts::TAU / 10.).sin_cos();
+        let side = -side as f32;
         let front = front as f32;
         let dip = 0.14 + 0.46 * front;
         Self {
             w,
             h,
             t: time as f32,
-            x: (w * 0.286).floor() + 0.5,
+            x: (w * 0.805).floor() + 0.5,
             y: (h * 0.15).floor() * 2. + 1.,
             side,
             dip,
@@ -66,7 +67,7 @@ impl View {
         let dy = v - self.y / self.h;
         let light = self.beam(dx, dy);
         let haze = smooth(0.29, HORIZON, v);
-        let mut col = c.p(0.034 + 0.29 * v / HORIZON + 0.17 * haze + 0.042 * u);
+        let mut col = c.p(0.034 + 0.29 * v / HORIZON + 0.17 * haze + 0.042 * (1. - u));
         if v > 0.23 || light > 0. {
             let a = noise2(u * 4.6 - self.t * 0.032, v * 12.4);
             let b = noise2(u * 10. - self.t * 0.063, v * 34. + a * 0.45);
@@ -116,7 +117,7 @@ impl View {
         if y >= deck && y < foot {
             // Curved white masonry, a navy daymark and a deep gallery shadow.
             let normal = x / radius;
-            let lit = 1. - (normal - 0.32).powi(2) * 0.54;
+            let lit = 1. - (normal + 0.32).powi(2) * 0.54;
             let shade = 0.19 + 0.52 * sat(lit) - 0.12 * f;
             let mut wall = c.p(shade);
             if (0.20..0.40).contains(&f) {
@@ -151,7 +152,7 @@ impl View {
             let cap = 1.6 * r - (rise - 0.58).max(0.) * 1.48;
             let spire = if rise < 2.23 * r { 0.37 } else { 0. };
             let cover = sat(cap + 0.5 - d).max(spire * 2. * sat(1. - d));
-            let metal = c.p(0.038 + 0.21 * smooth(0., r, x) * sat(rise));
+            let metal = c.p(0.038 + 0.21 * smooth(0., r, -x) * sat(rise));
             col = mix(col, metal, cover);
         }
         col
@@ -181,14 +182,14 @@ impl View {
             let u = x / self.w;
             let dx = x - self.x;
             let coast = HORIZON
-                - smooth(0.69, 1.08, u)
+                - smooth(0.31, -0.08, u)
                     * (0.12 + 0.043 * noise2(u * 14., 3.) + 0.016 * noise2(u * 41., 4.));
             let crag = 0.024 * noise2(u * 17., 6.) + 0.013 * noise2(u * 53., 8.);
             let ridge = 0.578
                 + smooth(0.038, 0.11, (dx / self.w).abs()) * crag
-                + 0.106 * smooth(0.242, 0., u)
-                + 0.181 * smooth(0.325, 0.509, u);
-            let toe = 0.819 - 0.081 * smooth(0., 0.49, u) + 0.014 * noise2(u * 21., 1.);
+                + 0.076 * smooth(0.87, 1., u)
+                + 0.188 * smooth(0.75, 0.54, u);
+            let toe = 0.819 - 0.081 * smooth(1., 0.57, u) + 0.014 * noise2(u * 21., 1.);
             let sample = |c: &Canvas, y: f32| {
                 let v = y / self.h;
                 let mut col = if v < HORIZON {
@@ -199,7 +200,7 @@ impl View {
                 if dx.abs() < 2. * r + 1. {
                     col = self.tower(c, col, dx, y - self.y, r);
                 }
-                if u < 0.56 {
+                if u > 0.49 {
                     col = self.rocks(c, col, u, v, ridge, toe);
                 }
                 col
