@@ -7,7 +7,7 @@ Xemode adds [24 animated ASCII and Unicode backgrounds](THEMES.md) to Windows Te
 ## Install
 
 1. On x64 Windows 10 (2004+) or Windows 11, open [Windows Terminal](https://learn.microsoft.com/windows/terminal/install) 1.24+ (stable) once. Enable GPU rendering and Windows transparency effects.
-2. Run `Xemode-Setup-1.6.1-x64.exe`. Keep **Add xemode and xemode-menu to my user PATH** checked. No admin rights needed. Uninstall version 1.5 or earlier first.
+2. Run `Xemode-Setup-1.6.1-x64.exe`. Keep **Add xemode and xemode-menu to my user PATH** checked. No admin rights needed.
 3. Restart Windows Terminal. Open the menu beside **+** and select **Xemode Themes**. You can start typing over the aquarium.
 
 <details>
