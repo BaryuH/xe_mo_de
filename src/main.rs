@@ -8,13 +8,27 @@ use std::{
 };
 use xemode::{Canvas, Diff, THEMES, smooth};
 
-const USAGE: &str = "Background: xemode --theme <number|id> | xemode --n (next)
-Gallery: xemode --list | xemode-menu
-Performance: xemode --eco | xemode --quality (default)
-Full-screen preview: xemode --preview <number|id> | --cycle <seconds> [--fps <n>]
-Press Ctrl+C to close a preview.";
+const USAGE: &str = "Xemode - animated backgrounds for Windows Terminal
+
+  xemode --help               Show this help
+  xemode --list               Show theme numbers, IDs and names
+  xemode-menu                 Pick a theme, turn it off or restore settings
+
+Backgrounds (keep typing in your shell)
+  xemode --theme <number|id>  Set a background, e.g. --theme 6 or --theme reef
+  xemode --n                  Switch to the next theme
+
+Performance (saved across restarts)
+  xemode --eco                Lower memory use, 15 FPS previews
+  xemode --quality            Full detail, 30 FPS previews (default)
+
+Full-screen previews (Ctrl+C to exit, no background changes)
+  xemode --preview <number|id>  Preview one theme
+  xemode --cycle <seconds>      Switch themes at the given interval
+  Add --fps <n> to either preview command to set the rate (15-60 FPS).";
 #[derive(Debug, PartialEq)]
 enum Mode {
+    Help,
     List,
     Eco,
     Quality,
@@ -48,6 +62,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<(Mode, Option<u32>), Stri
     let mut fps = None;
     while let Some(key) = args.next() {
         match key.as_str() {
+            "--help" if mode.is_none() => mode = Some(Mode::Help),
             "--list" if mode.is_none() => mode = Some(Mode::List),
             "--n" if mode.is_none() => mode = Some(Mode::Next),
             "--eco" if mode.is_none() => mode = Some(Mode::Eco),
@@ -82,7 +97,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<(Mode, Option<u32>), Stri
     if fps.is_some() && !matches!(mode, Some(Mode::Preview(_) | Mode::Cycle(_))) {
         return Err("--fps only applies to --preview and --cycle.".into());
     }
-    Ok((mode.ok_or(USAGE)?, fps))
+    Ok((mode.unwrap_or(Mode::Help), fps))
 }
 
 fn preview_fps(fps: Option<u32>) -> u32 {
@@ -169,10 +184,6 @@ fn apply_background(args: &[&str]) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    if env::args_os().len() == 1 {
-        println!("{USAGE}");
-        return ExitCode::SUCCESS;
-    }
     let (mode, fps) = match parse(env::args().skip(1)) {
         Ok(opts) => opts,
         Err(e) => {
@@ -181,6 +192,10 @@ fn main() -> ExitCode {
         }
     };
     let result = match mode {
+        Mode::Help => {
+            println!("{USAGE}");
+            Ok(())
+        }
         Mode::List => {
             for (i, spec) in THEMES.iter().enumerate() {
                 println!("{:>2}  {:<28}  {}", i + 1, spec.id, spec.name)
@@ -208,6 +223,8 @@ mod tests {
     #[test]
     fn cli() {
         let parse = |s: &str| super::parse(s.split_whitespace().map(String::from));
+        assert_eq!(parse("--help").unwrap(), (Mode::Help, None));
+        assert_eq!(parse(""), parse("--help"));
         let reef = THEMES.iter().position(|s| s.id == "reef").unwrap();
         assert_eq!(parse("--theme 1"), parse("--theme reef"));
         assert_eq!(
@@ -229,6 +246,9 @@ mod tests {
         assert_eq!(parse("--cycle 1 --fps 120").unwrap().1, Some(60));
         for cmd in [
             "--cycle 0",
+            "--help --n",
+            "--theme 6 --help",
+            "--help --fps 15",
             "--eco --quality",
             "--eco --fps 15",
             "--quality --n",
