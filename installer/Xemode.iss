@@ -41,6 +41,7 @@ Source: "..\scripts\reef.png"; DestDir: "{localappdata}\Microsoft\Windows Termin
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THEMES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\preview.png"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\target\ThirdParty.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "xemode.ico"; DestDir: "{app}"; Flags: ignoreversion
 

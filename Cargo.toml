@@ -2,6 +2,7 @@
 name = "xemode"
 version = "1.6.1"
 edition = "2024"
+license = "MIT"
 default-run = "xemode"
 publish = false
 

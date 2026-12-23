@@ -47,3 +47,7 @@ xemode --help          # Show all commands
 **Preview without changing your background:** run `xemode --preview 6` or `xemode --cycle 30` to switch every 30 seconds. Add `--fps 60` for smoother playback (15–60 FPS, previews only). Press **Ctrl+C** to return to your shell.
 
 In `xemode-menu`, choose **O** to turn off animation or **R** to restore your previous settings.
+
+## License
+
+[MIT](LICENSE) © 2026 BaryuH. The installer includes third-party notices in `ThirdParty.txt`.
