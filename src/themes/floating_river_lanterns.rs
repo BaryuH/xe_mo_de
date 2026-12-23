@@ -1,162 +1,270 @@
 use crate::*;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 pub const NAME: &str = "Hoa đăng trôi sông đêm";
-pub const PALETTE: [Color; 5] = [0x090A0F, 0x1E2235, 0xB5651D, 0xF4A261, 0xFFE8A3];
-struct Boat {
-    lane: f32,
-    z: f32,
-    speed: f32,
-    phase: f32,
-}
+pub const PALETTE: [Color; 5] = [0x040c26, 0x123565, 0xc33a32, 0xff962b, 0xffefaa];
+
 pub struct Scene {
     t: f32,
-    lanterns: Vec<Boat>,
+    flow: f32,
+    size: f32,
+    count: usize,
 }
-impl Scene {
-    fn lotus(&self, c: &mut Canvas, b: &Boat) {
-        let w = c.w as f32;
-        let h = c.h as f32 * 2.;
-        let t = self.t;
-        // Project equally spaced drift positions into depth; nearer lights grow and accelerate.
-        let z = (b.z * 0.54 + 0.46 * b.z * b.z).clamp(0., 1.);
-        let fade = smooth(0., 0.10, b.z) * smooth(1., 0.92, b.z);
-        let u = 0.43
-            + (b.lane - 0.5) * (0.53 + 0.45 * z)
-            + 0.15 * z
-            + 0.055 * (z * 6.2 + t * 0.18 + b.phase * 0.17).sin();
-        let x = u * w;
-        let y = h * (0.237 + 0.685 * z) + 0.28 * (self.t * 1.45 + b.phase).sin();
-        let r = (h.min(w) * 0.112 * (0.27 + 0.87 * z)).max(1.1);
-        let flame = 0.94 + 0.045 * (4.2 * t + b.phase).sin() + 0.045 * noise2(t * 3., b.phase);
-        let value = fade * (0.65 + 0.35 * z) * flame;
-        c.glow(x, y - r * 0.42, r * 3.1, c.p(0.50), value * 0.36);
-        c.glow(x, y - r * 0.54, r * 1.58, c.p(0.76), value * 0.52);
-        // Distorted specular streak. Separate waves break the streak into pieces.
-        for j in 1..=(r * 3.7) as i32 {
-            let f = j as f32 / (r * 3.7);
-            let phase = j as f32 * 1.77 + b.phase;
-            let caustic =
-                (phase * 1.81 + t * 1.2).sin() * 0.28 + 0.64 + 0.2 * (phase - t * 1.74).cos();
-            let dx = r * (0.17 + f * 0.43) * (phase + t * 1.58).sin();
-            let width = (0.32 + 0.54 * caustic) * (1. - f * 0.52) * r;
-            for i in -(width.ceil() as i32)..=width.ceil() as i32 {
-                let k = (1. - (i as f32 / (width + 0.65)).abs()).max(0.) * (1. - f).powi(2);
-                let a = k * caustic * value;
-                if a > 0.065 {
-                    c.half(
-                        (x + dx).round() as i32 + i,
-                        y as i32 + j,
-                        c.p(0.125 + a * 0.74),
-                    );
+
+// Centre each line on the wick. Hand-inked silhouettes keep the open spaces
+// between petals legible down to the last three cells in the distance.
+fn flower(radius: f32) -> &'static [&'static str] {
+    if radius < 2.1 {
+        &["*", r"\_/"]
+    } else if radius < 3.6 {
+        &["*", r"\`|'/", "`-'"]
+    } else if radius < 5.5 {
+        &["*", r"/\|/\", r"\`.(^).'/", "`-.V.-'"]
+    } else if radius < 7.4 {
+        &["(*)", r"/\ | /\", r"\`.\ (^) /.'/", r"\ ( V ) /", "`-._.-'"]
+    } else if radius < 9.7 {
+        &[
+            "'",
+            "(*)",
+            r"/\  |  /\",
+            r"\`. \ \ ^ / / .'/",
+            r"\  `.( ).'  /",
+            r"`-. \V/ .-'",
+            "`---'",
+        ]
+    } else {
+        &[
+            "'",
+            "(*)",
+            r"/\   |   /\",
+            r"/  \  ^  /  \",
+            r"\`-._\  \/ \/  /_.-'/",
+            r"\   `-. ( ) .-'   /",
+            r"`-._  \V/  _.-'",
+            "`-.___.-'",
+        ]
+    }
+}
+
+struct Lotus {
+    x: f32,
+    y: f32,
+    r: f32,
+    phase: f32,
+    power: f32,
+    paper: Color,
+}
+
+impl Lotus {
+    fn reflection(&self, c: &mut Canvas, t: f32) {
+        let r = self.r;
+        let length = 3.1 * r + 3.;
+        let start = (self.y * 0.5).floor() as usize + 1;
+        let end = c.h.min(((self.y + length) * 0.5).ceil() as usize);
+        for row in start..end {
+            let dy = row as f32 * 2. + 1. - self.y;
+            let v = dy / length;
+            // The long wobble carries the whole ribbon. Short cross waves
+            // shear it into slivers and expose dark water between them.
+            let phase = self.phase + row as f32 * 2.37;
+            let wave = (phase - t * 1.68).sin();
+            let fold = (phase * 2.32 + t * 1.15).cos();
+            let dx = r * ((dy * 0.39 - t + self.phase).sin() * 0.21 + (0.09 + 0.34 * v) * wave);
+            let width = 0.8 + r * (0.86 - 0.41 * v + 0.15 * fold);
+            let mid = self.x + dx;
+            let strength = self.power * smooth(1., 0., v) * (0.62 + 0.28 * wave + 0.22 * fold);
+            let gold = mix(0xffed92, 0xff6d20, v);
+            let left = (mid - width * 1.6) as usize;
+            let right = c.w.min((mid + width * 1.6).ceil() as usize);
+            for x in left..right {
+                let u = (x as f32 + 0.5 - mid) / width;
+                let ripple = (4.6 * u + phase - t * 1.45).sin();
+                let beam = strength * smooth(1.48, 0., u.abs());
+                let glint = beam * (0.75 + 0.33 * ripple);
+                let cell = &mut c.cells[row * c.w + x];
+                cell.bg = mix(cell.bg, self.paper, beam * 0.83);
+                cell.bg = mix(cell.bg, 0xffac34, glint * glint);
+                if glint > 0.085 {
+                    cell.ch = if glint > 0.53 {
+                        '━'
+                    } else if ripple > 0.43 {
+                        '~'
+                    } else if glint > 0.22 {
+                        '─'
+                    } else {
+                        '·'
+                    };
+                    cell.fg = mix(cell.bg, gold, 0.38 + 0.95 * glint);
                 }
             }
         }
-        let light = |s: f32| c.pal.at(0.098 + value * s);
-        let outer = light(0.59);
-        let core = light(0.99);
-        let amber = light(0.78);
-        if r <= 1.78 {
-            c.half(x as i32, y as i32, amber);
-            c.dot(x, y - 0.85, core);
-            c.dot(x + 0.5, y - 1.3, core);
-            return;
-        }
-        // Folded petals bend outwards; pinched tips leave a dark gap at each side.
-        let roll = 0.09 * (1.27 * t + b.phase).sin();
-        for i in -(r.ceil() as i32)..=r.ceil() as i32 {
-            let u = (x.floor() + i as f32 + 0.5 - x) / r;
-            if u.abs() > 1. {
+    }
+
+    fn draw(&self, c: &mut Canvas, t: f32) {
+        let art = flower(self.r);
+        let flicker =
+            0.88 + 0.08 * (t * 3.7 + self.phase).sin() + 0.06 * noise2(t * 1.33, self.phase);
+        let flame = self.y - (art.len() - 1) as f32 * 2.;
+        let power = self.power * flicker;
+        c.glow(
+            self.x,
+            self.y - self.r * 0.5,
+            self.r * 2.95,
+            self.paper,
+            power * 0.33,
+        );
+        c.glow(
+            self.x,
+            flame + 1.4,
+            self.r * 1.28 + 1.,
+            0xff962b,
+            power * 0.57,
+        );
+        c.glow(
+            self.x,
+            flame + 0.8,
+            self.r * 0.57 + 1.,
+            0xffdd64,
+            power * 0.64,
+        );
+        self.reflection(c, t);
+
+        let cx = self.x.floor() as i32;
+        let base = (self.y * 0.5).floor() as i32;
+        let sway = (t * 2.03 + self.phase).sin();
+        let wick = mix(0xffbe47, 0xfffbd8, flicker);
+        for (j, line) in art.iter().enumerate() {
+            let y = base + 1 + j as i32 - art.len() as i32;
+            if (y as usize) >= c.h {
                 continue;
             }
-            let d = u.abs();
-            let hull = 1. - d * d;
-            let lip = y + r * (roll * u - 0.23 - 0.22 * d - 0.22 * (d * 6.4).cos().abs());
-            let base = y + r * (0.22 * hull + roll * u - 0.45 * d.powi(4));
-            for row in lip.ceil() as i32..=base as i32 {
-                let f = sat((row as f32 - lip) / (base - lip).max(0.5));
-                let fold = 0.081 * (u * 14.2 + f * 1.35).cos();
-                let k = 0.29 + 0.33 * hull + 0.17 * (1. - f) + fold;
-                c.half(x.floor() as i32 + i, row, c.p(0.09 + k * value));
+            let from_base = art.len() - j - 1;
+            let v = j as f32 / (art.len() - 1) as f32;
+            for (i, mut ch) in line.chars().enumerate() {
+                let offset = i as i32 - line.len() as i32 / 2;
+                let x = cx + offset;
+                if (x as usize) >= c.w || (ch == ' ' && from_base > 2) {
+                    continue;
+                }
+                let cell = &mut c.cells[y as usize * c.w + x as usize];
+                let u = offset as f32 / self.r;
+                let heart = smooth(0.93, 0., u.abs());
+                let gleam = (6.8 * u - 1.7 * t + self.phase + 1.6 * v).cos();
+                let fold = 0.22 + 0.42 * heart + 0.17 * gleam - 0.24 * v;
+                let paper = mix(self.paper, 0xffb827, fold);
+                let rim = mix(0xff8727, 0xffef9c, 0.45 + 0.41 * heart + 0.21 * gleam);
+                let is_flame = matches!(ch, '*' | '|') || j == 0;
+                let (bg, fg) = if is_flame {
+                    if ch == '\'' {
+                        ch = if sway > 0.48 {
+                            '/'
+                        } else if sway < -0.48 {
+                            '\\'
+                        } else {
+                            '\''
+                        };
+                    }
+                    (mix(cell.bg, 0xffb31b, 0.57), wick)
+                } else {
+                    (mix(cell.bg, paper, 0.51 + 0.37 * heart), rim)
+                };
+                cell.bg = mix(cell.bg, bg, self.power);
+                cell.ch = ch;
+                cell.fg = if ch == ' ' {
+                    0
+                } else {
+                    mix(cell.bg, fg, self.power)
+                };
             }
         }
-        for side in [-1., 1.] {
-            for (reach, lift, color) in [(0.98, 0.66, outer), (0.54, 0.89, amber)] {
-                for i in 0..=(r * 3.) as i32 {
-                    let f = i as f32 / (r * 3.);
-                    let u = side * reach * f;
-                    let v = roll * u - lift * f * f;
-                    c.dot(x + u * r, y + v * r, color);
-                    c.dot(x + u * r, y + (v - 0.27 * (PI * f).sin()) * r, color);
+    }
+}
+
+impl Scene {
+    fn water(&self, c: &mut Canvas) {
+        let t = self.t;
+        for y in 0..c.h {
+            let v = (y as f32 + 0.5) / c.h as f32;
+            let deep = mix(0x122d55, PALETTE[0], smooth(0., 0.85, v));
+            let current = (1.28 * y as f32 - 0.57 * t).cos();
+            for x in 0..c.w {
+                let u = (x as f32 + 0.5) / c.w as f32;
+                let swell = noise2(3.5 * u + 0.042 * t, 5.8 * v - 0.069 * t);
+                let sheen = smooth(0.38, 0., (u - 0.31 + v * 0.18 + 0.061 * swell).abs());
+                let bg = mix(
+                    deep,
+                    0x1b6490,
+                    (0.18 + 0.14 * swell + 0.07 * current) * (0.46 + sheen),
+                );
+                let ripple = noise2(
+                    x as f32 / (5.7 + v * 9.) + 0.12 * t,
+                    y as f32 * 0.85 - 0.17 * t,
+                );
+                if ripple > 0.33 {
+                    let ch = if ripple > 0.72 {
+                        '~'
+                    } else if ripple > 0.52 {
+                        '-'
+                    } else {
+                        '·'
+                    };
+                    let fg = mix(bg, 0x5ab5d3, (ripple - 0.23) * (0.36 + 0.48 * sheen));
+                    c.put(x as i32, y as i32, ch, fg, bg);
+                } else {
+                    c.bg(x as i32, y as i32, bg);
                 }
             }
         }
-        let wick = x + 0.12 * r * (t * 2.28 + b.phase).sin();
-        c.line(x, y - 0.34 * r, wick, y - r * flame, core);
-        c.dot(x + 0.5, y - 0.57 * r, core);
-        c.dot(x - 0.5, y - 0.57 * r, core);
     }
 }
+
 impl Theme for Scene {
     fn init(w: usize, h: usize) -> Self {
-        let mut s = Self {
+        let mut scene = Self {
             t: 0.,
-            lanterns: Vec::new(),
+            flow: 0.48,
+            size: 0.,
+            count: 0,
         };
-        s.resize(w, h);
-        s
+        scene.resize(w, h);
+        scene
     }
-    fn resize(&mut self, w: usize, _: usize) {
-        let mut rng = Rng::new(387126);
-        self.lanterns.clear();
-        let count = (w / 9).clamp(7, 17);
-        for i in 0..count {
-            let z = (i as f32 + 0.34) / count as f32;
-            self.lanterns.push(Boat {
-                z,
-                lane: (i as f32 * 0.618034 + 0.14).fract(),
-                speed: rng.range(0.023, 0.034),
-                phase: rng.phase(),
-            });
-        }
+    fn resize(&mut self, w: usize, h: usize) {
+        self.size = (2. * h as f32).min(w as f32 * 0.64);
+        // Give each reflection a channel; a closer pair must fit two open blooms.
+        self.count = (self.size / 13.).round().clamp(4., 6.) as usize + 1;
     }
     fn update(&mut self, dt: f32) {
         self.t += dt;
-        for l in &mut self.lanterns {
-            l.z = (l.z + dt * l.speed * (1. + 0.17 * (self.t * 0.44 + l.phase).sin())).fract();
-        }
-        self.lanterns.sort_unstable_by(|a, b| a.z.total_cmp(&b.z));
+        self.flow = (self.flow + dt * (0.119 + 0.012 * (self.t * 0.41).sin())) % 32.;
     }
     fn render(&self, c: &mut Canvas) {
+        self.water(c);
         let w = c.w as f32;
-        let h = c.h as f32 * 2.;
-        for x in 0..c.w {
-            let u = x as f32 / w;
-            let horizon = 0.16 + 0.035 * noise2(4. * u, 0.46) + 0.013 * noise2(u * 25., 2.2);
-            for y in 0..c.h {
-                let z = 2. * y as f32 / h;
-                let k = if z < horizon {
-                    0.16 + z * 0.72
-                } else if z < 0.215 {
-                    0.048
-                } else {
-                    let q = (x as f32 * 0.13 + 3.8 * y as f32 + self.t * (0.32 + 0.81 * z)).cos();
-                    let sheen = 0.033 * (11. * u + 17. * z - self.t * 0.38).sin();
-                    0.094 + 0.133 * (1. - z).powi(2) + 0.009 * (4. * q).round() + sheen
-                };
-                c.bg(x as i32, y as i32, c.p(k));
-            }
-        }
-        for i in 0..(c.w / 5) {
-            let a = i as f32;
-            let x = w * (0.15 + a * 0.381966).fract();
-            let y = h * 0.188;
-            let s = 0.49 + 0.11 * (a * TAU * 0.62 + self.t * 0.42).cos();
-            c.dot(x, y, c.p(s));
-            c.glow(x, y, 1.65, c.p(0.58), 0.19);
-        }
-        for b in &self.lanterns {
-            self.lotus(c, b)
+        let h = (2 * c.h) as f32;
+        let count = self.count;
+        // Neighbours are displaced across the current, not along it. Their
+        // stagger stays intact around the bend, including when a new one enters.
+        for i in 0..count {
+            let id = (i + 32 - self.flow as usize) % 32;
+            let phase = (id as f32 * 0.381966).fract() * TAU;
+            let p = (i as f32 + self.flow.fract()) / count as f32;
+            let z = p * (0.68 + 0.32 * p);
+            let side = if id.is_multiple_of(2) { 1. } else { -1. };
+            let lateral = side * (0.064 + 0.041 * z) + 0.012 * (phase + self.t * 0.26).sin();
+            let u = 0.83 - 0.59 * z + lateral + 0.021 * (z * 6.4).sin();
+            let v = 0.134 + 0.645 * z + lateral * 0.94;
+            let bob = 0.46 * (phase + self.t * 1.42).sin();
+            let fade = smooth(0., 0.072, p) * smooth(1., 0.925, p);
+            let lotus = Lotus {
+                x: w * u,
+                y: h * v + bob,
+                r: (self.size * (0.026 + 0.147 * z)).max(1.35),
+                phase,
+                power: fade * (0.73 + 0.27 * z),
+                paper: mix(0xff6320, 0xe32e48, 0.51 + 0.45 * phase.cos()),
+            };
+            lotus.draw(c, self.t);
         }
     }
 }
