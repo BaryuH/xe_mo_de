@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Compiler='ISCC.exe')
+param([string]$Compiler='ISCC.exe', [string]$ReleaseTag)
 $ErrorActionPreference='Stop'
 $oldFlags=$env:RUSTFLAGS
 Push-Location (Split-Path $PSScriptRoot)
@@ -16,6 +16,9 @@ try {
         if (!$license) {throw "Missing license for $($p.name)"}
         "$($p.name) $($p.version)  $($p.repository)"
         [IO.File]::ReadAllText($license.FullName)
+    }
+    if ($ReleaseTag -and $ReleaseTag -cne "v$version") {
+        throw "Release tag $ReleaseTag must match Cargo.toml version v$version."
     }
     $licenseText | Set-Content -Encoding UTF8 -LiteralPath 'target\ThirdParty.txt'
     $ids=@(& '.\target\release\xemode.exe' --list | ForEach-Object {($_.TrimStart() -split '\s+',3)[1]})
@@ -37,7 +40,11 @@ try {
     } finally { $reef.Dispose() }
     & $Compiler /Qp "/DAppVersion=$version" 'installer\Xemode.iss'
     if ($LASTEXITCODE) {throw 'Inno Setup failed'}
-    Get-FileHash "dist\Xemode-Setup-$version-x64.exe" -Algorithm SHA256
+    $file = "Xemode-Setup-$version-x64.exe"
+    $hash = Get-FileHash -LiteralPath "dist\$file" -Algorithm SHA256
+    # Match sha256sum --binary on Windows and Linux.
+    [IO.File]::WriteAllText("$($hash.Path).sha256", "$($hash.Hash.ToLowerInvariant()) *$file`n")
+    $hash
 } finally {
     $env:RUSTFLAGS=$oldFlags
     Pop-Location

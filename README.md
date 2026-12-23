@@ -2,7 +2,7 @@
 
 Xemode adds [24 animated ASCII and Unicode backgrounds](THEMES.md) to Windows Terminal.
 
-**[Download Xemode v1.6.1 for Windows x64 (.exe)](https://github.com/BaryuH/xe_mo_de/releases/download/v1.6.1/Xemode-Setup-1.6.1-x64.exe)**
+**[Download Xemode v1.6.1 for Windows x64 (.exe)](https://github.com/BaryuH/xe_mo_de/releases/download/v1.6.1/Xemode-Setup-1.6.1-x64.exe)** · [Latest release](https://github.com/BaryuH/xe_mo_de/releases/latest)
 
 ![Sunset, northern lights, coffee and jellyfish in Windows Terminal](preview.png)
 
@@ -15,11 +15,13 @@ Xemode adds [24 animated ASCII and Unicode backgrounds](THEMES.md) to Windows Te
 <details>
 <summary>Only have the source code?</summary>
 
-With Rust (MSVC), Visual Studio C++ Build Tools and [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed, run this from the project root in PowerShell. The installer appears in `dist`.
+With Rust (MSVC), Visual Studio C++ Build Tools and [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed, run this from the project root in PowerShell. The installer and its SHA-256 checksum appear in `dist`.
 
 ```powershell
 .\installer\build.ps1 -Compiler 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 ```
+
+[GitHub Actions](https://github.com/BaryuH/xe_mo_de/actions/workflows/ci.yml) tests and packages pull requests and pushes to `main`. For a release, update the version in `Cargo.toml` and `Cargo.lock`, then push the matching `vX.Y.Z` tag. After the checks pass, Actions publishes the Windows installer and checksum.
 
 </details>
 

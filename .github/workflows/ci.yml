@@ -1,0 +1,75 @@
+name: Windows CI and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions: {}
+
+jobs:
+  build:
+    name: Test and package Windows x64
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the release build
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo test --release --locked
+
+      - name: Build the installer and checksum
+        shell: powershell
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
+          .\installer\build.ps1 -Compiler $compiler -ReleaseTag $tag
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            dist/Xemode-Setup-*-x64.exe
+            dist/Xemode-Setup-*-x64.exe.sha256
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+          path: dist
+
+      - name: Verify and publish the installer
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          file="Xemode-Setup-${GITHUB_REF_NAME#v}-x64.exe"
+          sha256sum --binary "$file" | diff - "$file.sha256"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$file"
+          gh release create "$GITHUB_REF_NAME" "$file" "$file.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Xemode $GITHUB_REF_NAME" \
+            --notes "**[Download the Windows x64 installer]($url)**
+
+          Run the unsigned installer and keep the PATH option checked. Restart Windows Terminal 1.24 or later and select **Xemode Themes** from the menu next to **+**.
+
+          Run \`xemode-menu\` to change themes, \`xemode --eco\` on a slower PC, or \`xemode --help\` for all commands."
