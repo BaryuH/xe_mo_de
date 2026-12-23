@@ -25,7 +25,7 @@ With Rust (MSVC), Visual Studio C++ Build Tools and [Inno Setup 6](https://jrsof
 
 | Your PC | Run once | Background | Full-screen preview |
 | --- | --- | --- | --- |
-| Slower CPU or 4 GB RAM | `xemode --eco` | Less detail, lower memory use | 15 FPS |
+| Slower PC | `xemode --eco` | Less detail, lower memory use | 15 FPS |
 | Faster PC | `xemode --quality` (default) | Full detail, smoother motion | 30 FPS |
 
 Both modes keep the background animated. Your choice survives theme changes and restarts.
