@@ -1,0 +1,10 @@
+Ambient Themes  /  Windows Terminal
+
+Install for your account only. No administrator rights, Python, or Rust installation are needed. For animated backgrounds, use the latest stable Windows Terminal with GPU rendering.
+
+After setup, reopen Windows Terminal. Select Ambient Themes from the arrow beside +, or type ambient-menu in a new shell if you enable the PATH option.
+
+Play opens one scene in the current tab. Press Ctrl+C to return.
+Set changes the background of Command Prompt and Windows PowerShell. You can still type commands. Select Restore to undo the changes.
+
+Setup does not change your default shell. It leaves your existing artwork alone until you choose Set or Off. Uninstall from Windows Settings > Apps > Installed apps.
