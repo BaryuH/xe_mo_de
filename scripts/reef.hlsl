@@ -11,23 +11,33 @@ cbuffer PixelShaderSettings : register(b0) {
 
 // The atlas has six independently moving seamless strips; see reef.py.
 float3 band(float x, float y, float offset, float height) {
-    float2 uv = float2(frac(x / 1008.0), (offset + clamp(y, .5, height - .5)) / 1120.0);
-    return atlas.SampleLevel(linearSampler, uv, 0).rgb * (step(0, y) - step(height, y));
+    float3 color = 0;
+    [branch] if (y >= 0 && y < height) {
+        float2 uv = float2(frac(x / 1008.0), (offset + clamp(y, .5, height - .5)) / 1120.0);
+        color = atlas.SampleLevel(linearSampler, uv, 0).rgb;
+    }
+    return color;
 }
 
 float3 school(float2 p, float speed, float y, float offset, float height, float phase) {
-    float x = p.x - speed * Time;
-    // The centre line leads. Outer swimmers follow a delayed wave, fins beating faster.
-    float wave = p.x * .007 + phase + Time * .49;
-    float depth = p.y - y - 15.0 * sin(wave) - 6.0 * cos(.013 * p.x - Time * .39 + phase);
-    float swing = sin(Time * 3.5 + x * .046 + phase);
-    depth = depth * (1 + .057 * cos(wave)) + swing * 1.95;
-    x += 7.0 * sin(.024 * p.y + phase + Time * .9) + 1.4 * swing;
-    return band(x, depth + height * .5, offset, height);
+    // No swimmer can reach beyond the strip plus refraction and tail motion.
+    float3 color = 0;
+    [branch] if (abs(p.y - y) <= height * .54 + 25.) {
+        float x = p.x - speed * Time;
+        // The centre line leads. Outer swimmers follow a delayed wave, fins beating faster.
+        float wave = p.x * .007 + phase + Time * .49;
+        float depth = p.y - y - 15.0 * sin(wave) - 6.0 * cos(.013 * p.x - Time * .39 + phase);
+        float swing = sin(Time * 3.5 + x * .046 + phase);
+        depth = depth * (1 + .057 * cos(wave)) + swing * 1.95;
+        x += 7.0 * sin(.024 * p.y + phase + Time * .9) + 1.4 * swing;
+        color = band(x, depth + height * .5, offset, height);
+    }
+    return color;
 }
 
 float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD) : SV_TARGET {
     float4 text = terminal.Sample(linearSampler, uv);
+    [branch] if (text.a >= 1.0) return text;
     // Use the height for both axes to keep character cells square in any pane.
     float2 p = float2((uv.x - .5) * 560.0 * Resolution.x / Resolution.y + 504.0, uv.y * 560.0);
     float t = Time;
