@@ -1,11 +1,11 @@
 //! Reproducible, display-independent timing of simulation + rasterization + ANSI diff.
-use ambient::{Canvas, Diff, Spec, THEMES};
 use std::{
     env, fs,
     io::{self, Write},
     path::Path,
     time::{Duration, Instant},
 };
+use xemode::{Canvas, Diff, Spec, THEMES};
 const FRAMES: usize = 180;
 fn snapshot(dir: &Path, spec: &Spec, c: &Canvas, frame: usize) -> io::Result<()> {
     let stem = dir.join(format!("{}-{}x{}-{:03}", spec.id, c.w, c.h, frame));
@@ -23,7 +23,7 @@ fn snapshot(dir: &Path, spec: &Spec, c: &Canvas, frame: usize) -> io::Result<()>
 }
 fn main() -> io::Result<()> {
     assert_eq!(THEMES.len(), 24);
-    let root = env::temp_dir().join(format!("ambient-audit-{}", std::process::id()));
+    let root = env::temp_dir().join(format!("xemode-audit-{}", std::process::id()));
     fs::create_dir(&root)?;
     println!("{}", root.display());
     let mut csv = String::from(

@@ -1,10 +1,15 @@
-Ambient Themes  /  Windows Terminal
+Xemode Themes  /  Windows Terminal
 
-Install for your account only. No administrator rights, Python, or Rust installation are needed. For animated backgrounds, use the latest stable Windows Terminal with GPU rendering.
+This setup installs for your account. Use Windows Terminal 1.24 or newer with GPU rendering and Windows transparency effects. No administrator rights, Python, or Rust installation are needed.
 
-After setup, reopen Windows Terminal. Select Ambient Themes from the arrow beside +, or type ambient-menu in a new shell if you enable the PATH option.
+Upgrading from version 1.5 or earlier? Note your theme and performance mode, then uninstall the previous package before continuing. Select your theme again after setup.
 
-Play opens one scene in the current tab. Press Ctrl+C to return.
-Set changes the background of Command Prompt and Windows PowerShell. You can still type commands. Select Restore to undo the changes.
+Reopen Windows Terminal after setup. Choose Xemode Themes from the arrow beside + to open an interactive PowerShell tab. Type commands normally over the original aquarium at 85% opacity.
 
-Setup does not change your default shell. It leaves your existing artwork alone until you choose Set or Off. Uninstall from Windows Settings > Apps > Installed apps.
+Type xemode-menu and choose a number, or run xemode --theme 3 (sky). Run xemode --n for the next background. The background changes in Xemode, CMD and Windows PowerShell. You can keep typing immediately. Choose R in xemode-menu to restore your previous settings.
+
+Only previews take over the screen. Run xemode --preview 3 to preview a scene and press Ctrl+C to return.
+
+On a slower PC, run xemode --eco to use smaller animated backgrounds and 15 FPS previews. Run xemode --quality to return to the default detail and 30 FPS previews.
+
+Keep the PATH option checked to use commands in other shells. Setup does not change your default shell. Remove Xemode from Windows Settings > Apps > Installed apps.

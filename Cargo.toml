@@ -1,9 +1,13 @@
 [package]
-name = "ambient"
-version = "1.1.0"
+name = "xemode"
+version = "1.6.0"
 edition = "2024"
-default-run = "ambient"
+default-run = "xemode"
 publish = false
+
+[[bin]]
+name = "xemode"
+path = "src/main.rs"
 
 [dependencies]
 jsonc-parser = { version = "0.34.2", features = ["cst", "serde_json"] }

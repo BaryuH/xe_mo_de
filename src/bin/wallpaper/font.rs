@@ -10,26 +10,20 @@ type Mask = [u8; W * H];
 
 fn graphics(ch: char) -> Option<Mask> {
     match ch {
-        ' ' => Some([0; W * H]),
-        '█' => Some([255; W * H]),
-        '▀' | '▄' | '▌' | '▐' | '░' | '▒' | '▓' | '─' | '│' => {
-            Some(std::array::from_fn(|i| {
-                let (x, y) = (i % W, i / W);
-                let on = match ch {
-                    '▀' => y < H / 2,
-                    '▄' => y >= H / 2,
-                    '▌' => x < W / 2,
-                    '▐' => x >= W / 2,
-                    '─' => (11..13).contains(&y),
-                    '│' => (5..7).contains(&x),
-                    _ => {
-                        let rank = [[0, 2], [3, 1]][y / 3 % 2][x / 3 % 2];
-                        rank < ch as u32 - '░' as u32 + 1
-                    }
-                };
-                if on { 255 } else { 0 }
-            }))
-        }
+        '▌' | '▐' | '░' | '▒' | '▓' | '─' | '│' => Some(std::array::from_fn(|i| {
+            let (x, y) = (i % W, i / W);
+            let on = match ch {
+                '▌' => x < W / 2,
+                '▐' => x >= W / 2,
+                '─' => (11..13).contains(&y),
+                '│' => (5..7).contains(&x),
+                _ => {
+                    let rank = [[0, 2], [3, 1]][y / 3 % 2][x / 3 % 2];
+                    rank < ch as u32 - '░' as u32 + 1
+                }
+            };
+            if on { 255 } else { 0 }
+        })),
         '\u{2800}'..='\u{28ff}' => {
             // Match Canvas::dot's two-by-four lattice, including dots 7 and 8.
             const BITS: [[u8; 2]; 4] = [[1, 8], [2, 16], [4, 32], [64, 128]];

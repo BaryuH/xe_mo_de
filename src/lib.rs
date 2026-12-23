@@ -5,6 +5,8 @@ pub use canvas::*;
 pub use diff::Diff;
 pub use math::*;
 
+pub const ECO_MARKER: &str = "eco.enabled";
+
 pub trait Theme {
     fn init(w: usize, h: usize) -> Self
     where

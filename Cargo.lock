@@ -9,8 +9,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-name = "ambient"
-version = "1.1.0"
+name = "xemode"
+version = "1.6.0"
 dependencies = [
  "jsonc-parser",
  "png",

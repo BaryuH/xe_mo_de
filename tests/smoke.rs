@@ -1,4 +1,4 @@
-use ambient::*;
+use xemode::*;
 #[test]
 fn plugins_across_panes() {
     for s in THEMES {

@@ -18,12 +18,26 @@ try {
         [IO.File]::ReadAllText($license.FullName)
     }
     $licenseText | Set-Content -Encoding UTF8 -LiteralPath 'target\ThirdParty.txt'
-    $ids=@(& '.\target\release\ambient.exe' --list | ForEach-Object {($_ -split '\s+')[0]})
+    $ids=@(& '.\target\release\xemode.exe' --list | ForEach-Object {($_.TrimStart() -split '\s+',3)[1]})
     $gallery=@(Get-Content 'THEMES.md' | ForEach-Object {if ($_ -match '^\| `([a-z_]+)` \| ([^|]+?) \| (.+?) \|$') {$Matches[1]}})
-    if (!$ids.Count -or (Compare-Object $ids $gallery)) {throw 'Theme guide and compiled catalogue differ'}
-    & $Compiler /Qp "/DAppVersion=$version" 'installer\Ambient.iss'
+    if (!$ids.Count -or ($ids -join ',') -cne ($gallery -join ',')) {throw 'Theme guide and compiled catalogue differ'}
+    # Downsample the original two-times artwork once, not on a low-memory PC.
+    Add-Type -AssemblyName System.Drawing
+    $reef = [Drawing.Image]::FromFile((Resolve-Path 'scripts\reef.png').Path)
+    try {
+        $compact = [Drawing.Bitmap]::new(1008,1120)
+        try {
+            $g = [Drawing.Graphics]::FromImage($compact)
+            try {
+                $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                $g.DrawImage($reef,0,0,1008,1120)
+            } finally { $g.Dispose() }
+            $compact.Save((Join-Path $PWD 'target\reef-eco.png'),[Drawing.Imaging.ImageFormat]::Png)
+        } finally { $compact.Dispose() }
+    } finally { $reef.Dispose() }
+    & $Compiler /Qp "/DAppVersion=$version" 'installer\Xemode.iss'
     if ($LASTEXITCODE) {throw 'Inno Setup failed'}
-    Get-FileHash "dist\Ambient-Setup-$version-x64.exe" -Algorithm SHA256
+    Get-FileHash "dist\Xemode-Setup-$version-x64.exe" -Algorithm SHA256
 } finally {
     $env:RUSTFLAGS=$oldFlags
     Pop-Location

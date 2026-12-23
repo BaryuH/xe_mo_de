@@ -1,4 +1,4 @@
-use ambient::*;
+use xemode::*;
 #[test]
 fn isolated_dots_and_diff() {
     let mut c = Canvas::new(40, 15, [0, 0x040404, 0x333333, 0x555555, 0xffffff]);

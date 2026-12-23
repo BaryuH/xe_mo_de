@@ -1,15 +1,17 @@
 {
   "profiles": [
     {
-      "name": "Ambient Themes",
+      "name": "Xemode Themes",
       "guid": "{2301c62e-1297-4b6c-bb3b-991d088f9138}",
-      "commandline": "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File \"%LOCALAPPDATA%\\Programs\\Ambient\\menu.ps1\"",
+      "commandline": "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoLogo -NoExit -ExecutionPolicy RemoteSigned -File \"%LOCALAPPDATA%\\Programs\\Xemode\\shell.ps1\"",
       "startingDirectory": "%USERPROFILE%",
-      "tabTitle": "Ambient Themes",
+      "tabTitle": "Xemode Themes",
       "closeOnExit": "graceful",
       "opacity": 85,
       "useAcrylic": false,
-      "background": "#08111F",
+      "background": "#061624",
+      "experimental.pixelShaderPath": "reef.hlsl",
+      "experimental.pixelShaderImagePath": "reef.png",
       "foreground": "#DCE8EE",
       "cursorColor": "#8BE6DA"
     }
