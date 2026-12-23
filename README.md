@@ -2,12 +2,16 @@
 
 Xemode adds [24 animated ASCII and Unicode backgrounds](THEMES.md) to Windows Terminal. Keep typing in Command Prompt or Windows PowerShell while the scene moves behind your text.
 
+**[Download Xemode v1.6.1 for Windows x64 (.exe)](https://github.com/BaryuH/xe_mo_de/releases/download/v1.6.1/Xemode-Setup-1.6.1-x64.exe)**
+
+If GitHub shows a 404, sign in with an account that has access to this repository.
+
 ![Sunset, northern lights, coffee and jellyfish in Windows Terminal](preview.png)
 
 ## Install
 
 1. On x64 Windows 10 (2004+) or Windows 11, open [Windows Terminal](https://learn.microsoft.com/windows/terminal/install) 1.24+ (stable) once. Enable GPU rendering and Windows transparency effects.
-2. Run `Xemode-Setup-1.6.1-x64.exe`. Keep **Add xemode and xemode-menu to my user PATH** checked. No admin rights needed.
+2. Use the download link above and run `Xemode-Setup-1.6.1-x64.exe`. Keep **Add xemode and xemode-menu to my user PATH** checked. You don't need the source code or admin rights.
 3. Restart Windows Terminal. Open the menu beside **+** and select **Xemode Themes**. You can start typing over the aquarium.
 
 <details>
