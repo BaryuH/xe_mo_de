@@ -24,8 +24,9 @@ struct Petal {
 }
 
 pub struct Scene {
-    time: f32,
+    time: f64,
     print: Vec<Cell>,
+    tips: Vec<Bud>,
     petals: Vec<Petal>,
 }
 
@@ -131,21 +132,20 @@ impl Tree<'_> {
                 let light = b.light - 0.15 * angle.sin() * d + self.rng.range(-0.15, 0.26);
                 let col = self.c.p(light);
                 let shape = self.rng.unit();
-                if shape < 0.21 {
-                    self.c.half(x.floor() as i32, y.floor() as i32, col);
-                } else if shape < 0.6 {
+                if shape < 0.33 {
                     self.c.dot(x, y, col);
                     self.c.dot(x + 0.44, y - 0.42, col);
                 } else {
                     let ch = match shape {
-                        s if s < 0.69 => '`',
-                        s if s < 0.81 => '*',
-                        s if s < 0.9 => '+',
-                        s if s < 0.94 => 'o',
+                        s if s < 0.45 => '`',
+                        s if s < 0.68 => '*',
+                        s if s < 0.8 => '+',
+                        s if s < 0.91 => 'o',
                         _ => ':',
                     };
+                    let flower = mix(col, 0xffefd9, 0.42 * smooth(0.44, 0.88, light));
                     self.c
-                        .ink(x.floor() as i32, (y * 0.5).floor() as i32, ch, col);
+                        .ink(x.floor() as i32, (y * 0.5).floor() as i32, ch, flower);
                 }
             }
         }
@@ -287,18 +287,32 @@ fn sky(u: f32, v: f32, w: f32, h: f32) -> Color {
     col
 }
 
-fn lake(u: f32, v: f32, t: f32) -> Color {
+fn lake(u: f32, v: f32, t: f32) -> Cell {
     let z = sat((v - HORIZON) / (1. - HORIZON));
     let band = 24. / (z + 0.31);
-    let a = (u * 42. + band + t * 1.27).sin();
-    let b = (u * 81. - band * 2.7 - t * 1.83).sin();
-    let slope = 0.44 * a + 0.29 * b + 0.27 * (u * 156. + band * 4.2 - t * 2.1).sin();
+    let a = (u * 42. + band + t * 0.93).sin();
+    let b = (u * 81. - band * 2.7 - t * 1.12).sin();
+    let slope = 0.44 * a + 0.29 * b + 0.27 * (u * 156. + band * 4.2 - t * 1.36).sin();
     let dx = (u - MOON + 0.034 * slope) / (0.051 + 0.088 * z);
     let beam = (-dx * dx).exp();
     let deep = mix(0x514c7e, 0x11112c, z.sqrt());
     let mist = mix(deep, 0xaf91b7, 0.11 * slope + 0.13 * (1. - z));
-    let silver = smooth(0.05, 0.57, slope) * 0.78 + 0.2;
-    mix(mist, 0xffe4d7, beam * silver * (1. - 0.36 * z))
+    let silver = smooth(-0.05, 0.69, slope);
+    let bg = mix(
+        mist,
+        0xffdfd6,
+        beam * (0.16 + silver * 0.56) * (1. - 0.4 * z),
+    );
+    // The ripples hold their shape; the silver reflection runs along them.
+    let thread = (83. * u - 4. * band).cos();
+    if thread < -0.45 {
+        return Cell::solid(bg);
+    }
+    Cell {
+        ch: if thread > 0.74 { '~' } else { '-' },
+        fg: mix(bg, 0xffedec, (0.09 + 0.76 * beam) * (0.13 + 0.87 * silver)),
+        bg,
+    }
 }
 
 fn landscape(c: &mut Canvas) {
@@ -314,7 +328,7 @@ fn landscape(c: &mut Canvas) {
             if v < HORIZON {
                 sky(u, v, w, h)
             } else if v < edge {
-                lake(u, v, 0.)
+                lake(u, v, 0.).bg
             } else {
                 let moss = noise2(61. * u, 30. * v);
                 mix(
@@ -327,14 +341,21 @@ fn landscape(c: &mut Canvas) {
         for j in 0..c.h {
             let v = (j as f32 * 2. + 0.5) / h;
             if v >= HORIZON && v + 1. / h < edge {
-                // Leave open water uninked. The trunk and reeds can still
-                // pick up its colour as a background where they cross it.
+                // A null glyph marks open water in the print, never in the frame.
                 c.cells[j * c.w + i] = Cell {
-                    bg: lake(u, v, 0.),
+                    bg: lake(u, v, 0.).bg,
                     ..Cell::default()
                 };
             } else {
-                c.block(i as i32, j as i32, pigment(j * 2), pigment(j * 2 + 1));
+                let top = pigment(j * 2);
+                let bottom = pigment(j * 2 + 1);
+                // Keep the sharp half-cell outlines of the moon and ridges,
+                // but leave the smooth washes free for moving ink.
+                if (top >> 16).abs_diff(bottom >> 16) > 26 {
+                    c.block(i as i32, j as i32, top, bottom);
+                } else {
+                    c.bg(i as i32, j as i32, mix(top, bottom, 0.5));
+                }
             }
         }
         let x = i as f32;
@@ -369,11 +390,49 @@ fn landscape(c: &mut Canvas) {
     }
 }
 
+fn breeze(t: f32, y: f32) -> f32 {
+    (0.56 * t + y * 0.041).sin() + 0.33 * (0.94 * t - y * 0.026).sin()
+}
+
+// Spread ink between adjacent glyph centres. Ease the transfer and lift the
+// shared weights so even at a four-way crossing the petal keeps a bright core.
+// Where the print already has a stroke, light it rather than punching a hole.
+fn fleck(c: &mut Canvas, x: f32, y: f32, glyph: char, ink: Color, opacity: f32) {
+    let x = x - 0.5;
+    let y = (y - if glyph == ',' { 1.55 } else { 0.85 }) * 0.5;
+    let (i, j) = (x.floor(), y.floor());
+    let (u, v) = (smooth(0., 1., x - i), smooth(0., 1., y - j));
+    for (row, wy) in [(j as i32, 1. - v), (j as i32 + 1, v)] {
+        if row as usize >= c.h {
+            continue;
+        }
+        for (col, wx) in [(i as i32, 1. - u), (i as i32 + 1, u)] {
+            if col as usize >= c.w {
+                continue;
+            }
+            let a = opacity * (1. - (1. - wx * wy).powi(2));
+            if a < 0.003 {
+                continue;
+            }
+            let cell = &mut c.cells[row as usize * c.w + col as usize];
+            let backlight = smooth(148., 232., ((cell.bg >> 8) & 255) as f32);
+            let tint = mix(ink, 0xc43169, backlight);
+            if cell.ch == ' ' {
+                cell.ch = glyph;
+                cell.fg = cell.bg;
+            }
+            cell.fg = mix(cell.fg, tint, a);
+            cell.bg = mix(cell.bg, tint, a * 0.17);
+        }
+    }
+}
+
 impl Theme for Scene {
     fn init(w: usize, h: usize) -> Self {
         let mut scene = Self {
             time: 0.,
             print: Vec::new(),
+            tips: Vec::new(),
             petals: Vec::new(),
         };
         scene.resize(w, h);
@@ -392,7 +451,7 @@ impl Theme for Scene {
         tree.paint();
         let mut rng = Rng::new(649813);
         self.petals.clear();
-        for _ in 0..(w * h / 69).max(5) {
+        for _ in 0..(w * h / 91).clamp(7, 86) {
             let b = &tree.buds[(rng.unit() * tree.buds.len() as f32) as usize];
             let depth = rng.unit();
             self.petals.push(Petal {
@@ -400,20 +459,26 @@ impl Theme for Scene {
                 y: b.y,
                 depth,
                 offset: rng.unit(),
-                period: rng.range(13., 18.) - depth * 6.,
+                period: rng.range(16., 23.) - depth * 4.,
                 phase: rng.phase(),
-                drift: rng.range(0.28, 0.84),
+                drift: rng.range(0.22, 0.59),
             });
         }
+        tree.buds
+            .retain(|b| b.light > 0.54 && b.y > 0. && rng.unit() < 0.52);
+        self.tips = tree.buds;
         self.print = c.cells;
     }
 
     fn update(&mut self, dt: f32) {
-        self.time += dt;
+        self.time += f64::from(dt);
     }
 
     fn render(&self, c: &mut Canvas) {
-        let (w, h, t) = (c.w as f32, c.h as f32 * 2., self.time);
+        if c.w == 0 || c.h == 0 {
+            return;
+        }
+        let (w, h, t) = (c.w as f32, c.h as f32 * 2., self.time as f32);
         let first = (HORIZON * c.h as f32) as usize;
         let sky = first * c.w;
         c.cells[..sky].copy_from_slice(&self.print[..sky]);
@@ -423,54 +488,53 @@ impl Theme for Scene {
                 let k = j * c.w + i;
                 if self.print[k].ch == '\0' {
                     let u = (i as f32 + 0.5) / w;
-                    c.block(i as i32, j as i32, lake(u, v, t), lake(u, v + 1. / h, t));
+                    c.cells[k] = lake(u, v + 0.5 / h, t);
                 } else {
                     c.cells[k] = self.print[k];
                 }
             }
         }
+        // The trunk and branch junctions stay registered to the print. Only
+        // the flexible ends bow in the wind, with a little lag along the arm.
+        for b in &self.tips {
+            let wind = breeze(t - 0.022 * b.x, b.y);
+            let x = b.x - b.radius * (0.4 + 0.32 * wind);
+            let y = b.y + b.radius * (0.63 + 0.19 * wind);
+            c.glow(x, y, 1.5 + b.radius, 0xff7a9d, 0.14 + 0.06 * wind);
+            fleck(c, x, y, '*', 0xffebda, b.light);
+        }
         for p in &self.petals {
             let cycle = (t / p.period + p.offset).fract();
-            let fall = (cycle / 0.87).min(1.);
-            let age = fall * p.period * 0.87;
-            // Integrate a shared gust between detachment and contact. Holding
-            // both limits still after impact anchors each ripple on the lake.
-            let start = t - cycle * p.period;
-            let wind = |s: f32| (0.69 * s + p.y * 0.032).sin() + 0.37 * (1.32 * s).sin();
-            let gust = wind(start + age) - wind(start);
-            let spin = age * (2.1 + p.depth) + p.phase;
-            let swing = smooth(0., 0.7, age) * (0.46 + 0.64 * p.depth);
-            let x = p.x - w * (p.drift * fall + 0.046 * gust) + h * 0.031 * spin.sin() * swing;
-            if x < 0. || x >= w {
-                continue;
-            }
+            let fall = (cycle / 0.86).min(1.);
+            let age = fall * p.period * 0.86;
+            // Integrate the shared breeze from detachment to contact. Both
+            // endpoints stop advancing when the petal reaches the water.
+            let start = t - cycle * p.period - 0.022 * p.x;
+            let gust = breeze(start + age, p.y) - breeze(start, p.y);
+            let spin = age * (1.24 + 0.47 * p.depth) + p.phase;
+            let swing = smooth(0., 1.2, age) * (0.49 + 0.51 * p.depth);
+            let drift = (w * p.drift).min(p.x * 0.89).min(h * 0.98);
+            let x = p.x - drift * fall - h * 0.047 * gust + h * 0.025 * spin.sin() * swing;
             let y = lerp(p.y, h * (0.714 + 0.276 * p.depth), fall)
-                + h * (0.016 * (spin * 1.6).cos() - 0.023 * gust) * swing * (1. - fall * fall);
-            if fall >= 1. {
-                let fade = (cycle - 0.87) / 0.13;
-                if self.print[(y as usize / 2) * c.w + x as usize].ch == '\0' {
-                    let r = (0.006 + 0.043 * fade) * h;
-                    let col = mix(0xffbeda, 0x584466, fade);
-                    c.line(x - r, y, x - 0.5 * r, y + 0.36, col);
-                    c.line(x + 0.5 * r, y + 0.36, x + r, y, col);
+                + h * (0.012 * (spin * 1.63).cos() - 0.017 * gust) * swing * (1. - fall * fall);
+            let fade = smooth(0., 0.028, cycle) * smooth(1., 0.89, cycle);
+            let face = 0.5 + 0.5 * spin.cos();
+            let ink = c.p(0.69 + p.depth * 0.14 + 0.17 * face);
+            let alpha = fade * (0.69 + 0.31 * p.depth) * (0.78 + 0.22 * face);
+            c.glow(x, y, 1.8 + 1.6 * p.depth, 0xff6598, alpha * 0.27);
+            let glyph = if p.depth > 0.66 { '*' } else { ',' };
+            fleck(c, x, y, glyph, ink, alpha);
+            if fall == 1.
+                && x >= 0.
+                && x < w
+                && self.print[(y as usize / 2) * c.w + x as usize].ch == '\0'
+            {
+                let wave = (cycle - 0.86) / 0.14;
+                let radius = (0.009 + 0.056 * wave) * h;
+                let light = smooth(0., 0.12, wave) * (1. - wave) * 0.74;
+                for dx in [-radius, radius] {
+                    fleck(c, x + dx, y + 0.23, '-', 0xffcbd9, light);
                 }
-                continue;
-            }
-            let turn = spin.cos();
-            let col = c.p(0.65 + p.depth * 0.24 + 0.12 * turn);
-            if p.depth < 0.34 {
-                c.dot(x, y, col);
-            } else {
-                if p.depth > 0.71 {
-                    c.glow(x, y, 0.036 * h, 0xff67a8, 0.29);
-                }
-                let glyph = match turn {
-                    a if a > 0.82 => '*',
-                    a if a > 0. => '`',
-                    a if a > -0.68 => '\'',
-                    _ => ',',
-                };
-                c.ink(x as i32, (y * 0.5).floor() as i32, glyph, col);
             }
         }
     }
