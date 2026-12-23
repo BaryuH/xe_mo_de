@@ -1,10 +1,8 @@
 # Xemode Themes
 
-Xemode adds [24 animated ASCII and Unicode backgrounds](THEMES.md) to Windows Terminal. Keep typing in Command Prompt or Windows PowerShell while the scene moves behind your text.
+Xemode adds [24 animated ASCII and Unicode backgrounds](THEMES.md) to Windows Terminal.
 
 **[Download Xemode v1.6.1 for Windows x64 (.exe)](https://github.com/BaryuH/xe_mo_de/releases/download/v1.6.1/Xemode-Setup-1.6.1-x64.exe)**
-
-If GitHub shows a 404, sign in with an account that has access to this repository.
 
 ![Sunset, northern lights, coffee and jellyfish in Windows Terminal](preview.png)
 
